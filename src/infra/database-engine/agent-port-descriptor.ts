@@ -62,6 +62,7 @@ import {
 } from "../../state/openclaw-agent-pending-input-endings-schema.js";
 import { OPENCLAW_AGENT_SCHEMA_SQL } from "../../state/openclaw-agent-schema.js";
 import { agentTranscriptSearchSchema } from "../../state/openclaw-agent-search-schema.js";
+import { withoutAgentPostgresSessionUsageTables } from "../../state/openclaw-agent-session-usage-schema.js";
 import {
   AGENT_TOOL_USAGE_SCHEMA_VERSION,
   withoutAgentPostgresToolUsage,
@@ -553,7 +554,11 @@ export async function loadAgentPortDescriptor(
   const withoutLegacyColdArchive = (sql: string) =>
     legacyColdArchive ? withoutAgentPostgresColdArchiveChunks(sql) : sql;
   const withoutLaterSchema = (sql: string) => {
-    const nodes = legacyArchiveUndo ? withoutAgentPostgresArchiveUndo(sql) : sql;
+    const usage =
+      sourceVersion < AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION
+        ? withoutAgentPostgresSessionUsageTables(sql)
+        : sql;
+    const nodes = legacyArchiveUndo ? withoutAgentPostgresArchiveUndo(usage) : usage;
     const members = legacyMemberAccess ? withoutAgentPostgresMemberAccess(nodes) : nodes;
     const pendingInputs = legacyPendingEndings
       ? withoutAgentPostgresPendingInputEndings(members)

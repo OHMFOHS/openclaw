@@ -127,7 +127,7 @@ export function decodeUsageCostPartition(
 export function partitionUsageCostRollup(entry: UsageCostRollupEntry): {
   valueJson: string;
   blob: Uint8Array<ArrayBuffer>;
-  partitions: Array<UsageCostPartition & { blob: Uint8Array<ArrayBuffer> }>;
+  partitions: Array<UsageCostPartition & { blob: Uint8Array<ArrayBuffer>; rows: SessionUsageRows }>;
   untimestampedRows: SessionUsageRows;
 } {
   const months = new Map<string, SessionUsageRollupData>();

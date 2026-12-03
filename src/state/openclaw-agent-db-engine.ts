@@ -487,7 +487,7 @@ function createAgentPostgresMigrations(): StoreSchema["postgresMigrations"] {
     },
     {
       version: AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION,
-      minReader: "predecessor",
+      minReader: getAgentMemberAccessMinReader(),
       fromSchema: {
         postgres: agentPostgresV45Sql,
         postgresVectorDecoderVersion: 2,

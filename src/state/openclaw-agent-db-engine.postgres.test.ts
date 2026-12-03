@@ -24,6 +24,7 @@ import {
   openAgentEngineStore,
 } from "./openclaw-agent-db-engine.js";
 import { withoutAgentPostgresMemberAccess } from "./openclaw-agent-member-access-schema.js";
+import { withoutAgentPostgresSessionUsageTables } from "./openclaw-agent-session-usage-schema.js";
 
 const configured = getEnvironmentData("openclaw.test.workboard.connection");
 const connection = typeof configured === "string" ? configured : undefined;
@@ -631,7 +632,9 @@ it.skipIf(!connection)(
       const preview = {
         ...agentEngineSchema,
         version: 44,
-        postgres: withoutAgentPostgresMemberAccess(agentEngineSchema.postgres),
+        postgres: withoutAgentPostgresMemberAccess(
+          withoutAgentPostgresSessionUsageTables(agentEngineSchema.postgres),
+        ),
         postgresMigrations: [],
       };
       expect(sha256Hex(preview.postgres)).toBe(
@@ -737,7 +740,7 @@ it.skipIf(!connection)(
 );
 
 it.skipIf(!connection).each([43, 45])(
-  "adds PostgreSQL usage tables while retaining reader floor %s",
+  "adds PostgreSQL usage tables with the compatible v45 reader floor (predecessor %s)",
   (floor) => {
     withEngineStoreAdmission(() => {
       const step = agentEngineSchema.postgresMigrations!.find(
@@ -780,7 +783,7 @@ it.skipIf(!connection).each([43, 45])(
         fixture.invalidate();
       }
       const upgraded = fixture.open(agentEngineSchema);
-      expect(getPostgresPhysicalFacts(upgraded)).toMatchObject({ version: 46, minReader: floor });
+      expect(getPostgresPhysicalFacts(upgraded)).toMatchObject({ version: 46, minReader: 43 });
       expect(upgraded.prepare(retained).all()).toEqual(before);
       for (const table of ["sources", "quarters", "models", "tools"]) {
         expect(upgraded.prepare(`SELECT * FROM session_usage_${table}`).all()).toEqual([]);

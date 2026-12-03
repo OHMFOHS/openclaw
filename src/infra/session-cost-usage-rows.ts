@@ -19,6 +19,21 @@ type UsageTotalsColumns = {
   cache_unmeasured_input: number;
 };
 
+const TOTAL_COLUMNS = [
+  "input",
+  "output",
+  "cache_read",
+  "cache_write",
+  "total_tokens",
+  "total_cost",
+  "input_cost",
+  "output_cost",
+  "cache_read_cost",
+  "cache_write_cost",
+  "missing_cost_entries",
+  "cache_unmeasured_input",
+] as const satisfies ReadonlyArray<keyof UsageTotalsColumns>;
+
 export type SessionUsageQuarterRow = UsageTotalsColumns & {
   quarter_time: number;
   first_offset_ms: number;
@@ -124,7 +139,7 @@ function addQuarter(
     }
     const added = totalsColumns(model.totals);
     current.calls += model.count;
-    for (const column of Object.keys(added) as Array<keyof UsageTotalsColumns>) {
+    for (const column of TOTAL_COLUMNS) {
       current[column] += added[column];
     }
   }

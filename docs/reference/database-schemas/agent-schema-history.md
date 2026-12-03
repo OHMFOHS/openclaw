@@ -90,8 +90,9 @@ SQLite and PostgreSQL add four empty tables: `session_usage_sources`, `session_u
 by quarter-hour, model, and tool. Migration does not scan transcripts. The usage refresh fills
 the tables from the stored month partitions of existing rollups in its normal bounded batches.
 
-This additive step preserves the existing minimum reader version. Older builds can still open
-an upgraded store. SQLite scopes backup and integrity checks to the new tables and schema metadata.
+This additive step does not raise the minimum reader version. PostgreSQL retains the v45 step's
+declared floor of 43. SQLite preserves the predecessor floor and scopes backup and integrity checks
+to the new tables and schema metadata. Older compatible builds can still open an upgraded store.
 
 ### Agent schema 45
 

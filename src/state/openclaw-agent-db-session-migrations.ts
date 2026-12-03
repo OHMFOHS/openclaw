@@ -17,12 +17,16 @@ import { STARTUP_ADDITIVE_AGENT_COLUMN_DEFINITIONS } from "./openclaw-agent-db-a
 import type { DB } from "./openclaw-agent-db.generated.js";
 import { migrateAgentMemberAccessInTransaction } from "./openclaw-agent-member-access-schema.js";
 import {
+  AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION,
+  AGENT_SESSION_USAGE_TABLES_SQL,
+} from "./openclaw-agent-session-usage-schema.js";
+import {
   AGENT_ARCHIVE_UNDO_SCHEMA_VERSION,
   AGENT_MEMBER_ACCESS_SCHEMA_VERSION,
 } from "./openclaw-schema-versions.js";
 import { ensureColumn, tableExists } from "./openclaw-state-db-schema-helpers.js";
 
-/** Session row access steps from v44 on, in version order. */
+/** Versioned agent steps from v44 on, in version order. */
 export function migrateSessionAccessVersionSteps(
   db: DatabaseSync,
   crossesVersion: (version: number) => boolean,
@@ -32,6 +36,9 @@ export function migrateSessionAccessVersionSteps(
   }
   if (crossesVersion(AGENT_ARCHIVE_UNDO_SCHEMA_VERSION)) {
     migrateSessionArchiveUndoMarker(db);
+  }
+  if (crossesVersion(AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION)) {
+    db.exec(AGENT_SESSION_USAGE_TABLES_SQL);
   }
 }
 

@@ -116,6 +116,10 @@ describe("pending input additive schema", () => {
     const database = await previousDatabase(filename);
     database.exec(`
       ALTER TABLE session_members DROP COLUMN access;
+      DROP TABLE session_usage_tools;
+      DROP TABLE session_usage_models;
+      DROP TABLE session_usage_quarters;
+      DROP TABLE session_usage_sources;
       ALTER TABLE session_pending_inputs DROP COLUMN end_cause;
       ALTER TABLE session_pending_inputs DROP COLUMN origin_source_json;
       ALTER TABLE session_nodes DROP COLUMN archive_undo_marker;

@@ -543,7 +543,7 @@ export async function executeUsageCostWorker(
           rollupId: row.key,
           pricingFingerprint: loaded.entry.pricingFingerprint,
           updatedAt: row.updatedAt,
-          months: partitions.map(({ date, rows }) => ({ date, rows: rows! })),
+          months: partitions.map((partition) => ({ date: partition.date, rows: partition.rows })),
           replace: true,
           untimestamped: untimestampedRows,
         });
