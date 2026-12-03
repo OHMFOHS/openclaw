@@ -350,7 +350,7 @@ struct QuickChatPowerFeaturesTests {
                         return QuickChatModelControlSnapshot(
                             models: [], currentModelSelectionID: choice.selectionID, currentThinkingLevel: nil,
                             thinkingOptions: [], defaultProvider: choice.provider,
-                            catalogMessage: "Model choices could not refresh.", catalogRefreshFailed: true)
+                            catalogRefreshFailed: true)
                     }
                     throw QuickChatModelControlsTestError.refreshFailed
                 }
@@ -562,7 +562,7 @@ struct QuickChatPowerFeaturesTests {
         #expect(keys[0] == keys[1])
     }
 
-    @Test func `settings reload preserves explicit effort and published guidance when support is unknown`() async {
+    @Test func `settings reload preserves explicit effort without an upgrade notice when support is unknown`() async {
         let choice = OpenClawChatModelChoice(
             modelID: "choice", name: "Fixture", provider: "fixture", contextWindow: nil,
             supportsFastMode: true)
@@ -578,7 +578,7 @@ struct QuickChatPowerFeaturesTests {
                     models: [choice], currentModelSelectionID: choice.selectionID, currentThinkingLevel: nil,
                     thinkingOptions: reads == 1 ? [.init(id: "high", label: "Thorough")] : [],
                     defaultProvider: "fixture",
-                    catalogMessage: reads == 1 ? nil : "Update the Gateway for model choices.",
+                    availabilityIsSessionScoped: reads == 1,
                     speed: .resolve(session: nil, model: choice))
             },
             patchProvider: { _, _ in nil })
@@ -589,7 +589,7 @@ struct QuickChatPowerFeaturesTests {
         model.selectSpeed(.on)
         #expect(await !model.send())
         #expect(model.selectedThinkingLevel == "high")
-        #expect(model.modelControlStatusMessage == "Update the Gateway for model choices.")
+        #expect(model.modelControlStatusMessage == nil)
         #expect(sends == 0)
     }
 
