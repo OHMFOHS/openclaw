@@ -330,7 +330,11 @@ export class MemoryIndexManager extends MemorySearchOrchestration implements Mem
         // call through the queue even while idle so it adopts that retained work.
         return await this.sessionSyncQueue.enqueue(params);
       }
-      return await this.syncAdmitted(params);
+      await this.syncAdmitted(params);
+      // A degraded pass can resolve while leaving failed writes pending for retry.
+      if (params?.reason === "cli" && this.syncOutcomes.lastError) {
+        throw new Error(this.syncOutcomes.lastError);
+      }
     });
   }
 

@@ -930,6 +930,34 @@ it.each(["missing-directory", "sessions", "unsupported"] as const)(
   },
 );
 
+it("reports a failed manual index when local embeddings degrade during the write", async () => {
+  const workspace = await createTempWorkspace("memory-cli-local-embedding-error-");
+  vi.stubEnv("OPENCLAW_STATE_DIR", path.join(workspace, "state"));
+  await fs.writeFile(path.join(workspace, "MEMORY.md"), "Remember the copper telescope.");
+  getRuntimeConfig.mockReturnValue(indexConfig(workspace, { provider: "local", fallback: "none" }));
+  const message = "Local embeddings expected 2048 dimensions, got 768";
+  const embedBatch = vi.fn(async () => {
+    throw Object.assign(new Error(message), { code: "INVALID_EMBEDDING_RESPONSE" });
+  });
+  const embeddings = await import("./memory/embeddings.js");
+  vi.spyOn(embeddings, "createEmbeddingProvider").mockResolvedValue({
+    requestedProvider: "local",
+    provider: { id: "local", model: "test-embedding", embed: async () => [1, 0], embedBatch },
+  });
+  const memory = await useRealManager();
+  const log = spyRuntimeLogs(defaultRuntime);
+  const error = spyRuntimeErrors(defaultRuntime);
+  try {
+    await run("index --agent main");
+    expect(embedBatch).toHaveBeenCalled();
+    expect(process.exitCode).toBe(1);
+    expectLogged(error, "Memory index failed (main)", message);
+    expectNotLogged(log, "Memory index updated");
+  } finally {
+    await memory.closeAllMemorySearchManagers();
+  }
+});
+
 it("warns on stderr when index has vector store but no semantic vectors", async () => {
   const close = vi.fn(async () => {});
   const sync = vi.fn(async () => {});
