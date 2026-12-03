@@ -132,7 +132,6 @@ import {
   withoutTrajectoryPayloadColumns,
 } from "./openclaw-agent-trajectory-storage-migration.js";
 import { migrateAgentWriteLayoutInTransaction } from "./openclaw-agent-write-layout-migration.js";
-import { AGENT_ARCHIVE_UNDO_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
 import { getOpenClawDatabaseMaintenanceScope } from "./openclaw-state-db-async-lifecycle.js";
 import { tableExists } from "./openclaw-state-db-schema-helpers.js";
 import { normalizeSqliteText } from "./openclaw-state-db-schema-repair.js";
@@ -220,7 +219,7 @@ function ensureAgentSchema(
         // Canonical creation has no legacy rows or definitions to converge or repair.
         db.exec(schemaSql);
         db.exec(`PRAGMA user_version = ${targetVersion};`);
-        persistAgentSchemaMetadata(db, agentId, targetVersion, AGENT_ARCHIVE_UNDO_SCHEMA_VERSION);
+        persistAgentSchemaMetadata(db, agentId, targetVersion);
         created = true;
         return;
       }

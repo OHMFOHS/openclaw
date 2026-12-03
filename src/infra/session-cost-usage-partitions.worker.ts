@@ -131,28 +131,23 @@ export function writeSessionUsageRowsInDatabase(
   }
 }
 
-/** Rollup ids without report rows for their current update (upgrade backfill or old-build writes). */
-export function listSessionUsageGapsInDatabase(
+/** Rollup update each source's report rows belong to; readers compare it with the rollup row. */
+export function readSessionUsageSourceUpdatesInDatabase(
   db: EngineConnection,
   rollupIds?: readonly string[],
-): Set<string> {
+): Map<string, number> {
   const kysely = getNodeSqliteKysely<UsageTablesDatabase>(db);
-  const gaps = new Set<string>();
+  const updates = new Map<string, number>();
   for (const ids of rollupIds ? chunkItems([...new Set(rollupIds)], 100) : [undefined]) {
     const query = kysely
-      .selectFrom("cache_entries as r")
-      .leftJoin("session_usage_sources as s", (join) =>
-        join.onRef("s.rollup_key", "=", "r.key").onRef("s.rollup_updated_at", "=", "r.updated_at"),
-      )
-      .select("r.key")
-      .where("r.scope", "=", USAGE_COST_ROLLUP_SCOPE)
-      .where("s.source_id", "is", null)
-      .$if(ids !== undefined, (current) => current.where("r.key", "in", ids!));
+      .selectFrom("session_usage_sources")
+      .select(["rollup_key", "rollup_updated_at"])
+      .$if(ids !== undefined, (current) => current.where("rollup_key", "in", ids!));
     for (const row of iterateSqliteQuerySync(db, query)) {
-      gaps.add(row.key);
+      updates.set(row.rollup_key, row.rollup_updated_at);
     }
   }
-  return gaps;
+  return updates;
 }
 
 /** Remove the report rows of rollups whose rows the caller deletes. */

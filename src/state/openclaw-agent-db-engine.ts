@@ -570,7 +570,7 @@ function admitAgentPostgres(
       agentId,
       role: "agent",
       schemaVersion: OPENCLAW_AGENT_SCHEMA_VERSION,
-      minReader: AGENT_ARCHIVE_UNDO_SCHEMA_VERSION,
+      minReader: OPENCLAW_AGENT_SCHEMA_VERSION,
     });
   }
   const metadata = readExistingAgentSchemaMeta(db);

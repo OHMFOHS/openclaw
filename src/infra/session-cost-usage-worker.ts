@@ -26,8 +26,8 @@ import {
   type UsageCostPartition,
 } from "./session-cost-usage-partitions.js";
 import {
-  listSessionUsageGapsInDatabase,
   readSessionCostUsageRollupWithPartitionsInDatabase,
+  readSessionUsageSourceUpdatesInDatabase,
   type SessionUsageRowsWrite,
 } from "./session-cost-usage-partitions.worker.js";
 import {
@@ -343,17 +343,25 @@ export async function executeUsageCostWorker(
     sources.map((source) => [resolveUsageCostTranscriptSourcePath(source), source]),
   );
   // Read upgrade gaps before selecting expensive inputs; old live sources still own cache rows.
-  const quarterGaps = await readCacheOrEmpty(
-    (db) => {
-      const ids = operation.sessionFiles ? requestedFiles.map((file) => file.filePath) : undefined;
-      const gaps = listUsageCostQuarterGapsInDatabase(db, ids);
-      for (const key of listSessionUsageGapsInDatabase(db, ids)) {
-        gaps.add(key);
-      }
-      return gaps;
-    },
-    () => new Set<string>(),
+  const gapIds = operation.sessionFiles ? requestedFiles.map((file) => file.filePath) : undefined;
+  const [quarterGaps, sourceUpdates] = await readCacheOrEmpty<
+    readonly [Set<string>, Map<string, number> | undefined]
+  >(
+    (db) => [
+      listUsageCostQuarterGapsInDatabase(db, gapIds),
+      readSessionUsageSourceUpdatesInDatabase(db, gapIds),
+    ],
+    () => [new Set<string>(), undefined],
   );
+  // Rollups whose report rows belong to another update (upgrade or an older build's rewrite).
+  const gapIdSet = gapIds && new Set(gapIds);
+  if (sourceUpdates) {
+    for (const row of rows) {
+      if ((!gapIdSet || gapIdSet.has(row.key)) && sourceUpdates.get(row.key) !== row.updatedAt) {
+        quarterGaps.add(row.key);
+      }
+    }
+  }
   const minMtimeMs = operation.sessionFiles ? undefined : operation.startMs;
   const maxFiles =
     operation.maxFiles !== undefined &&

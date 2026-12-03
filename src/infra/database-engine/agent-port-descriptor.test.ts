@@ -89,10 +89,15 @@ it.each([37, 38])(
   },
 );
 
-it.each([39, 40, 41, 42, 43, 44, 45])(
+it.each([39, 40, 41, 42, 43, 44, 45, 46])(
   "keeps companion tables and deletion indexes at schema %s",
   async (version) => {
     const descriptor = await loadAgentPortDescriptor(version);
+    for (const table of ["sources", "quarters", "models", "tools"]) {
+      expect(descriptor.tables.some(({ name }) => name === `session_usage_${table}`)).toBe(
+        version >= 46,
+      );
+    }
     const usage = "agent_tool_usage";
     expect(
       descriptor.tables

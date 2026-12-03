@@ -301,6 +301,10 @@ export async function loadAgentPortDescriptor(
       ...metadata.tables
         .filter(
           ({ name }) =>
+            !(
+              sourceVersion < AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION &&
+              name.startsWith("session_usage_")
+            ) &&
             !(legacyToolUsage && name === "agent_tool_usage") &&
             !(legacyColdArchive && name === "session_transcript_cold_archive_chunks") &&
             !(legacyCreation && name === "session_creation_operations") &&
