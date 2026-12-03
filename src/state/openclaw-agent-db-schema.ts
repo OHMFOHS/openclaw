@@ -117,6 +117,10 @@ import {
   SESSION_ENTRY_SNAPSHOTS_SCHEMA_VERSION,
   withoutSessionEntrySnapshotsSchema,
 } from "./openclaw-agent-session-snapshots-schema.js";
+import {
+  AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION,
+  AGENT_SESSION_USAGE_TABLES_SQL,
+} from "./openclaw-agent-session-usage-schema.js";
 import { migrateAgentStorageInTransaction } from "./openclaw-agent-storage-migration.js";
 import { withLegacyAgentStorageSchema } from "./openclaw-agent-storage-schema.js";
 import {
@@ -128,6 +132,7 @@ import {
   withoutTrajectoryPayloadColumns,
 } from "./openclaw-agent-trajectory-storage-migration.js";
 import { migrateAgentWriteLayoutInTransaction } from "./openclaw-agent-write-layout-migration.js";
+import { AGENT_ARCHIVE_UNDO_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
 import { getOpenClawDatabaseMaintenanceScope } from "./openclaw-state-db-async-lifecycle.js";
 import { tableExists } from "./openclaw-state-db-schema-helpers.js";
 import { normalizeSqliteText } from "./openclaw-state-db-schema-repair.js";
@@ -215,7 +220,7 @@ function ensureAgentSchema(
         // Canonical creation has no legacy rows or definitions to converge or repair.
         db.exec(schemaSql);
         db.exec(`PRAGMA user_version = ${targetVersion};`);
-        persistAgentSchemaMetadata(db, agentId, targetVersion);
+        persistAgentSchemaMetadata(db, agentId, targetVersion, AGENT_ARCHIVE_UNDO_SCHEMA_VERSION);
         created = true;
         return;
       }
@@ -293,6 +298,9 @@ function ensureAgentSchema(
           migrateAgentPendingInputEndingsInTransaction(db);
         }
         migrateSessionAccessVersionSteps(db, crossesVersion);
+        if (crossesVersion(AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION)) {
+          db.exec(AGENT_SESSION_USAGE_TABLES_SQL);
+        }
         // Historical rebuilds also converge indexes. Later version steps own
         // only their declared tables; additive index repair stays at admission.
         if (previousVersion < CANONICAL_SESSION_WRITER_VALIDATION_SCHEMA_VERSION) {

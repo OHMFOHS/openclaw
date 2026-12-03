@@ -62,6 +62,7 @@ backup and its matching build, not just reinstalling the older package.
 | 43      | Pending-input terminal causes and original-source storage; legacy user Stop and dismissal facts become `user-stop` without changing accepted message bytes                                                                                             | `Unreleased` |
 | 44      | Optional `session_members.access` invitation levels; existing memberships retain null access                                                                                                                                                           | `Unreleased` |
 | 45      | Private nullable archive occurrence marker on the logical session node; no historical issuance                                                                                                                                                         | `Unreleased` |
+| 46      | Empty per-source session usage tables with quarter-hour, model, and tool totals; no transcript backfill                                                                                                                                                | `Unreleased` |
 
 Schema 1 first appeared in `v2026.5.30-beta.1` and was also written by the
 extended-stable `v2026.7.35`. Versions 2, 4, 5–6, and 7 were development-only
@@ -81,6 +82,16 @@ including shared agent registration. Run `openclaw doctor --fix` with OpenClaw
 be verified, follow the explicit agent-restoration instructions it reports, then
 rerun Doctor before upgrading the copy. Schema-8 and later session migrations
 remain supported.
+
+### Agent schema 46
+
+SQLite and PostgreSQL add four empty tables: `session_usage_sources`, `session_usage_quarters`,
+`session_usage_models`, and `session_usage_tools`. They hold per-source usage totals grouped
+by quarter-hour, model, and tool. Migration does not scan transcripts. The usage refresh fills
+the tables from the stored month partitions of existing rollups in its normal bounded batches.
+
+This additive step preserves the existing minimum reader version. Older builds can still open
+an upgraded store. SQLite scopes backup and integrity checks to the new tables and schema metadata.
 
 ### Agent schema 45
 

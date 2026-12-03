@@ -728,10 +728,72 @@ it.skipIf(!connection)(
       fixture.invalidate();
       const reopened = fixture.open(agentEngineSchema);
       expect(getPostgresPhysicalFacts(reopened)).toMatchObject({
-        version: 45,
+        version: 46,
         schemaHash: expect.any(String),
       });
       expect(reopened.prepare(retained).all()).toEqual(before);
+    });
+  },
+);
+
+it.skipIf(!connection).each([43, 45])(
+  "adds PostgreSQL usage tables while retaining reader floor %s",
+  (floor) => {
+    withEngineStoreAdmission(() => {
+      const step = agentEngineSchema.postgresMigrations!.find(
+        (candidate) => candidate.version === 46,
+      )!;
+      const predecessorVersion = floor === 43 ? 44 : 45;
+      const predecessor = agentEngineSchema.postgresMigrations!.find(
+        (candidate) => candidate.version === predecessorVersion + 1,
+      )!;
+      const source = {
+        ...agentEngineSchema,
+        ...predecessor.fromSchema,
+        version: predecessorVersion,
+        postgresMigrations: [],
+      };
+      using fixture = createPostgresEngineTestFixture({
+        directory: dirs.make("pg-session-usage-"),
+        connection: connection!,
+        schemaPrefix: "session_usage_test",
+        schema: source,
+      });
+      const old = fixture.open();
+      old.exec(`INSERT INTO schema_meta VALUES ('primary','agent',${predecessorVersion},'main',NULL,1,1);
+      INSERT INTO cache_entries(scope,key,blob,updated_at) VALUES ('retained','bytes',decode('00ff','hex'),1)`);
+      const retained = "SELECT xmin::text AS xmin, ctid::text AS ctid, blob FROM cache_entries";
+      const before = old.prepare(retained).all();
+      old.close();
+      fixture.invalidate();
+      if (floor === 43) {
+        const intermediate = fixture.open({
+          ...agentEngineSchema,
+          ...step.fromSchema,
+          version: 45,
+        });
+        expect(getPostgresPhysicalFacts(intermediate)).toMatchObject({
+          version: 45,
+          minReader: 43,
+        });
+        intermediate.close();
+        fixture.invalidate();
+      }
+      const upgraded = fixture.open(agentEngineSchema);
+      expect(getPostgresPhysicalFacts(upgraded)).toMatchObject({ version: 46, minReader: floor });
+      expect(upgraded.prepare(retained).all()).toEqual(before);
+      for (const table of ["sources", "quarters", "models", "tools"]) {
+        expect(upgraded.prepare(`SELECT * FROM session_usage_${table}`).all()).toEqual([]);
+      }
+      upgraded.exec("INSERT INTO session_usage_sources VALUES (1,'rollup','prices',1)");
+      expect(() =>
+        upgraded.exec("INSERT INTO session_usage_tools VALUES (1,0,'tool',1)"),
+      ).toThrow();
+      upgraded.close();
+      fixture.invalidate();
+      const previousReader = fixture.open(source);
+      expect(previousReader.prepare(retained).all()).toEqual(before);
+      previousReader.close();
     });
   },
 );

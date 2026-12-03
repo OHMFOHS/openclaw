@@ -30,6 +30,7 @@ import {
 import { AGENT_JSON_PREDICATE_COLUMNS } from "./openclaw-agent-json-predicate-schema.js";
 import { LEGACY_MEMORY_REVISION_TRIGGER_NAMES } from "./openclaw-agent-memory-revision-migration.js";
 import { withoutOutboxEnqueueSequence } from "./openclaw-agent-outbox-sequence-migration.js";
+import { AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION } from "./openclaw-agent-session-usage-schema.js";
 import { AGENT_TOOL_USAGE_SCHEMA_VERSION } from "./openclaw-agent-tool-usage-schema.js";
 import { assertMigrationWitnessRegistryPreserved } from "./openclaw-migration-witness-registry.js";
 import {
@@ -51,6 +52,10 @@ const ADDITIVE_AGENT_TABLES = new Map([
   ["session_creation_operations", AGENT_CREATION_OPERATIONS_SCHEMA_VERSION],
   ["session_transcript_active_event_facts", AGENT_ACTIVE_EVENT_FACTS_SCHEMA_VERSION],
   ["agent_tool_usage", AGENT_TOOL_USAGE_SCHEMA_VERSION],
+  ["session_usage_sources", AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION],
+  ["session_usage_quarters", AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION],
+  ["session_usage_models", AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION],
+  ["session_usage_tools", AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION],
 ]);
 
 const derivedMigrationColumns = new Map<string, ReadonlySet<string>>(

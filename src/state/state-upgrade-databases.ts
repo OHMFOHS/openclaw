@@ -76,7 +76,7 @@ import {
   getAgentMemberAccessMinReader,
 } from "./openclaw-agent-member-access-schema.js";
 import {
-  AGENT_ARCHIVE_UNDO_SCHEMA_VERSION,
+  AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION,
   OPENCLAW_AGENT_SCHEMA_VERSION,
 } from "./openclaw-schema-versions.js";
 import { getOpenClawDatabaseMaintenanceScope } from "./openclaw-state-db-async-lifecycle.js";
@@ -424,11 +424,11 @@ export function outdatedDatabases(targets: readonly DatabaseTarget[]): DatabaseT
 export function floorRaisingDatabases(targets: readonly DatabaseTarget[]): DatabaseTarget[] {
   return targets.filter((target) => {
     const supported = expectedVersion(target);
-    // v44 and v45 add only nullable columns. Revisit this range when a later step raises the floor.
+    // v44–v46 add nullable columns or empty tables without raising the reader floor.
     const additive =
       target.kind === "agent" &&
       target.version >= AGENT_MEMBER_ACCESS_SCHEMA_VERSION - 1 &&
-      supported <= AGENT_ARCHIVE_UNDO_SCHEMA_VERSION &&
+      supported <= AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION &&
       getAgentMemberAccessMinReader() < AGENT_MEMBER_ACCESS_SCHEMA_VERSION;
     return target.version < supported && !additive && supported > target.minReader;
   });

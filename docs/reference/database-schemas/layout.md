@@ -874,6 +874,21 @@ generations before drain. Status and preview do not adopt the policy or migrate
 the control database. The inventory does not enable collection, disk-space
 reclamation, or host-maintenance deletion.
 
+### Session usage totals
+
+Agent schema 46 adds four tables beside the existing `cache_entries` rollup storage:
+
+- `session_usage_sources` maps each unique rollup key to a source ID, pricing fingerprint, and rollup update time.
+- `session_usage_quarters` stores token, cost, message, tool, error, latency, and timed-usage totals per source and quarter-hour.
+- `session_usage_models` stores model call counts and token and cost totals per source, quarter-hour, provider, and model.
+- `session_usage_tools` stores tool call counts per source, quarter-hour, and tool name.
+
+A quarter time of `-1` represents usage without timestamps. Empty provider and model strings represent missing values.
+The usage refresh writes a source's rows in the same transaction as its rollup and partitions, replacing only the
+months it rewrites. A source's rows count only while `rollup_updated_at` equals the `updated_at` of its
+`session-cost-usage-rollup-v3` cache row; the refresh rebuilds rows that do not match (upgrade, or a rollup rewritten
+by an older build) from the stored partitions without a transcript scan. Pruning a rollup deletes its rows.
+
 ### Usage-ranked tool index
 
 Agent schema 42 adds `agent_tool_usage(tool_id, score, updated_at)` in the

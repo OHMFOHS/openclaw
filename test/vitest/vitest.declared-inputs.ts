@@ -50,6 +50,7 @@ const historicalFixtureInputs = [
       "src/state/openclaw-agent-member-access-migration.test.ts",
       "src/state/openclaw-agent-memory-revision-migration.test.ts",
       "src/state/openclaw-agent-tool-usage-migration.test.ts",
+      "src/state/openclaw-agent-session-usage-migration.test.ts",
       "src/state/openclaw-agent-trajectory-storage-migration.test.ts",
       "src/state/openclaw-agent-vector-decoder-migration.test.ts",
       "src/state/openclaw-agent-write-layout-migration.test.ts",

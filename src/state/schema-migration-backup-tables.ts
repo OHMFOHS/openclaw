@@ -52,6 +52,13 @@ export const SCHEMA_MIGRATION_BACKUP_TABLES: Record<
     44: ["session_members"],
     // Only the node definition changes; existing nodes are not rewritten.
     45: ["session_nodes"],
+    // Empty usage companions; no historical rollup or transcript backfill.
+    46: [
+      "session_usage_sources",
+      "session_usage_quarters",
+      "session_usage_models",
+      "session_usage_tools",
+    ],
   },
   state: {
     [CLIENT_CREDENTIAL_CUTOVER_SCHEMA_VERSION]: [

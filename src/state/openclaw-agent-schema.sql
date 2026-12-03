@@ -676,6 +676,85 @@ CREATE INDEX IF NOT EXISTS idx_agent_voice_session_open_updated
   WHERE scope = 'talk-client-voice-sessions'
     AND CASE WHEN json_valid(value_json) THEN json_extract(value_json, '$.status') END = 'open';
 
+-- Report usage per transcript source in quarter-hour rows, written with its rollup.
+CREATE TABLE IF NOT EXISTS session_usage_sources (
+  source_id INTEGER PRIMARY KEY,
+  rollup_key TEXT NOT NULL UNIQUE,
+  pricing_fingerprint TEXT NOT NULL,
+  rollup_updated_at INTEGER NOT NULL
+) STRICT;
+
+-- quarter_time -1 holds usage without timestamps.
+CREATE TABLE IF NOT EXISTS session_usage_quarters (
+  source_id INTEGER NOT NULL,
+  quarter_time INTEGER NOT NULL,
+  first_offset_ms INTEGER NOT NULL,
+  last_offset_ms INTEGER NOT NULL,
+  input REAL NOT NULL,
+  output REAL NOT NULL,
+  cache_read REAL NOT NULL,
+  cache_write REAL NOT NULL,
+  total_tokens REAL NOT NULL,
+  total_cost REAL NOT NULL,
+  input_cost REAL NOT NULL,
+  output_cost REAL NOT NULL,
+  cache_read_cost REAL NOT NULL,
+  cache_write_cost REAL NOT NULL,
+  missing_cost_entries INTEGER NOT NULL,
+  cache_unmeasured_input REAL NOT NULL,
+  messages_total INTEGER NOT NULL,
+  messages_user INTEGER NOT NULL,
+  messages_assistant INTEGER NOT NULL,
+  tool_calls INTEGER NOT NULL,
+  tool_results INTEGER NOT NULL,
+  errors INTEGER NOT NULL,
+  latency_count INTEGER NOT NULL,
+  latency_sum REAL NOT NULL,
+  latency_min REAL NOT NULL,
+  latency_max REAL NOT NULL,
+  latency_p95 REAL NOT NULL,
+  timed_ms REAL NOT NULL,
+  timed_tokens REAL NOT NULL,
+  timed_cost REAL NOT NULL,
+  PRIMARY KEY (source_id, quarter_time),
+  FOREIGN KEY (source_id) REFERENCES session_usage_sources(source_id) ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
+
+-- Empty strings stand for a missing provider or model.
+CREATE TABLE IF NOT EXISTS session_usage_models (
+  source_id INTEGER NOT NULL,
+  quarter_time INTEGER NOT NULL,
+  provider TEXT NOT NULL,
+  model TEXT NOT NULL,
+  calls INTEGER NOT NULL,
+  input REAL NOT NULL,
+  output REAL NOT NULL,
+  cache_read REAL NOT NULL,
+  cache_write REAL NOT NULL,
+  total_tokens REAL NOT NULL,
+  total_cost REAL NOT NULL,
+  input_cost REAL NOT NULL,
+  output_cost REAL NOT NULL,
+  cache_read_cost REAL NOT NULL,
+  cache_write_cost REAL NOT NULL,
+  missing_cost_entries INTEGER NOT NULL,
+  cache_unmeasured_input REAL NOT NULL,
+  PRIMARY KEY (source_id, quarter_time, provider, model),
+  FOREIGN KEY (source_id, quarter_time)
+    REFERENCES session_usage_quarters(source_id, quarter_time) ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS session_usage_tools (
+  source_id INTEGER NOT NULL,
+  quarter_time INTEGER NOT NULL,
+  tool TEXT NOT NULL,
+  calls INTEGER NOT NULL,
+  PRIMARY KEY (source_id, quarter_time, tool),
+  FOREIGN KEY (source_id, quarter_time)
+    REFERENCES session_usage_quarters(source_id, quarter_time) ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
+-- END SESSION USAGE TABLES
+
 CREATE TABLE IF NOT EXISTS auth_profile_store (
   store_key TEXT NOT NULL PRIMARY KEY,
   store_json TEXT NOT NULL,

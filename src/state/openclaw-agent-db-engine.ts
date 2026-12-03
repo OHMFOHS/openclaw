@@ -79,6 +79,11 @@ import {
   withoutAgentPostgresPendingInputEndings,
 } from "./openclaw-agent-pending-input-endings-schema.js";
 import { agentTranscriptSearchSchema } from "./openclaw-agent-search-schema.js";
+import {
+  AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION,
+  agentSessionUsageTablesPostgresMigration,
+  withoutAgentPostgresSessionUsageTables,
+} from "./openclaw-agent-session-usage-schema.js";
 import { AGENT_TEXT_SEARCH_POSTGRES_SQL } from "./openclaw-agent-text-search-migration.js";
 import {
   AGENT_TOOL_USAGE_SCHEMA_VERSION,
@@ -141,7 +146,8 @@ export function withoutAgentPostgresArchiveUndo(schema: string): string {
 
 function createAgentPostgresMigrations(): StoreSchema["postgresMigrations"] {
   const agentPostgresSql = agentEngineSchema.postgres;
-  const agentPostgresV44Sql = withoutAgentPostgresArchiveUndo(agentPostgresSql);
+  const agentPostgresV45Sql = withoutAgentPostgresSessionUsageTables(agentPostgresSql);
+  const agentPostgresV44Sql = withoutAgentPostgresArchiveUndo(agentPostgresV45Sql);
   const agentPostgresV43Sql = withoutAgentPostgresMemberAccess(agentPostgresV44Sql);
   const agentPostgresV42Sql = withoutAgentPostgresPendingInputEndings(agentPostgresV43Sql);
   const agentPostgresV41Sql = withoutAgentPostgresToolUsage(agentPostgresV42Sql);
@@ -468,13 +474,34 @@ function createAgentPostgresMigrations(): StoreSchema["postgresMigrations"] {
         postgresTextSearchVersion: 2,
       },
       schema: {
-        postgres: agentPostgresSql,
+        postgres: agentPostgresV45Sql,
         postgresVectorDecoderVersion: 2,
         postgresVectorSearchVersion: 2,
         postgresTextSearchVersion: 2,
       },
       sql: `ALTER TABLE session_nodes ADD COLUMN archive_undo_marker TEXT COLLATE "C";
         UPDATE schema_meta SET schema_version = ${AGENT_ARCHIVE_UNDO_SCHEMA_VERSION},
+          app_version = '${VERSION.replaceAll("'", "''")}',
+          updated_at = CAST(EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000 AS bigint)
+        WHERE meta_key = 'primary';`,
+    },
+    {
+      version: AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION,
+      minReader: "predecessor",
+      fromSchema: {
+        postgres: agentPostgresV45Sql,
+        postgresVectorDecoderVersion: 2,
+        postgresVectorSearchVersion: 2,
+        postgresTextSearchVersion: 2,
+      },
+      schema: {
+        postgres: agentPostgresSql,
+        postgresVectorDecoderVersion: 2,
+        postgresVectorSearchVersion: 2,
+        postgresTextSearchVersion: 2,
+      },
+      sql: `${agentSessionUsageTablesPostgresMigration(agentPostgresSql)}
+        UPDATE schema_meta SET schema_version = ${AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION},
           app_version = '${VERSION.replaceAll("'", "''")}',
           updated_at = CAST(EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000 AS bigint)
         WHERE meta_key = 'primary';`,
@@ -543,7 +570,7 @@ function admitAgentPostgres(
       agentId,
       role: "agent",
       schemaVersion: OPENCLAW_AGENT_SCHEMA_VERSION,
-      minReader: OPENCLAW_AGENT_SCHEMA_VERSION,
+      minReader: AGENT_ARCHIVE_UNDO_SCHEMA_VERSION,
     });
   }
   const metadata = readExistingAgentSchemaMeta(db);

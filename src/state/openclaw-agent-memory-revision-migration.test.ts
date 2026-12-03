@@ -23,6 +23,10 @@ const scope = [
   "session_pending_inputs",
   "session_transcript_active_event_facts",
   "session_transcript_cold_archive_chunks",
+  "session_usage_models",
+  "session_usage_quarters",
+  "session_usage_sources",
+  "session_usage_tools",
   "transcript_events",
 ];
 

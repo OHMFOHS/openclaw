@@ -68,7 +68,10 @@ import {
 } from "../../state/openclaw-agent-tool-usage-schema.js";
 import { withLegacyAgentPostgresTrajectoryStorage } from "../../state/openclaw-agent-trajectory-storage-migration.js";
 import { withLegacyAgentPostgresWriteLayout } from "../../state/openclaw-agent-write-layout-migration.js";
-import { AGENT_ARCHIVE_UNDO_SCHEMA_VERSION } from "../../state/openclaw-schema-versions.js";
+import {
+  AGENT_ARCHIVE_UNDO_SCHEMA_VERSION,
+  AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION,
+} from "../../state/openclaw-schema-versions.js";
 import { ensureColumn } from "../../state/openclaw-state-db-schema-helpers.js";
 import metadata from "../../state/postgres-schema.generated/agent-port.json" with { type: "json" };
 import { agentPostgresRuntime } from "../../state/postgres-schema.generated/agent-runtime.js";
@@ -216,11 +219,12 @@ export async function loadAgentPortDescriptor(
     // Schema 43 adds pending-input endings and reserved provenance columns.
     // Schema 44 adds optional member access levels.
     // Schema 45 adds the private session-node archive undo marker.
+    // Schema 46 adds empty session usage companions.
     // Pin the remaining shared layout so future DDL gets its own descriptor.
     if (
       backup ||
-      OPENCLAW_AGENT_SCHEMA_VERSION !== 45 ||
-      ![27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44].includes(
+      OPENCLAW_AGENT_SCHEMA_VERSION !== 46 ||
+      ![27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45].includes(
         sourceVersion,
       )
     ) {
@@ -262,6 +266,10 @@ export async function loadAgentPortDescriptor(
           fact.table === "session_pending_inputs" &&
           isColumn(fact) &&
           ["end_cause", "origin_source_json"].includes(fact.value.name)
+        ) &&
+        !(
+          sourceVersion < AGENT_SESSION_USAGE_TABLES_SCHEMA_VERSION &&
+          fact.table.startsWith("session_usage_")
         ) &&
         !(legacyToolUsage && fact.table === "agent_tool_usage") &&
         !(legacyColdArchive && fact.table === "session_transcript_cold_archive_chunks") &&

@@ -21,10 +21,10 @@
 | state    | trigger       |     0 |          0 |        0 |
 | state    | virtualTable  |     0 |          0 |        0 |
 | state    | internalTable |     1 |          0 |        1 |
-| agent    | table         |    49 |         49 |        0 |
-| agent    | column        |   449 |        413 |       36 |
-| agent    | index         |   109 |        105 |        4 |
-| agent    | foreignKey    |    30 |         30 |        0 |
+| agent    | table         |    53 |         53 |        0 |
+| agent    | column        |   504 |        468 |       36 |
+| agent    | index         |   113 |        109 |        4 |
+| agent    | foreignKey    |    33 |         33 |        0 |
 | agent    | check         |    76 |         76 |        0 |
 | agent    | trigger       |     8 |          4 |        4 |
 | agent    | virtualTable  |     2 |          0 |        2 |
@@ -61,6 +61,7 @@
 - session_key_contract.id: rowid alias becomes identity; rowid reuse semantics differ: PostgreSQL sequences are nontransactional and explicit values do not advance them.
 - session_pending_inputs.seq: rowid alias becomes identity; AUTOINCREMENT/sqlite_sequence never-reuse semantics differ: PostgreSQL sequences are nontransactional and explicit values do not advance them.
 - session_transcript_fts_rows.id: rowid alias becomes identity; rowid reuse semantics differ: PostgreSQL sequences are nontransactional and explicit values do not advance them.
+- session_usage_sources.source_id: rowid alias becomes identity; rowid reuse semantics differ: PostgreSQL sequences are nontransactional and explicit values do not advance them.
 - session_windows.session_entry_provenance: 0/1 boolean candidate retained as bigint.
 - session_windows.acp_owned: 0/1 boolean candidate retained as bigint.
 - standing_intents.intent_key: rowid alias becomes identity; rowid reuse semantics differ: PostgreSQL sequences are nontransactional and explicit values do not advance them.

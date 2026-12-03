@@ -137,7 +137,10 @@ export const databaseEngineAdapters: {
             ),
           );
           db.exec(migration.sql);
-          const minReader = migration.minReader ?? version;
+          const minReader =
+            migration.minReader === "predecessor"
+              ? (snapshot.metadata.min_reader ?? version - 1)
+              : (migration.minReader ?? version);
           if (minReader < version) {
             db.exec("ALTER TABLE openclaw_schema_meta ADD COLUMN IF NOT EXISTS min_reader BIGINT");
           }

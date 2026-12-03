@@ -17,11 +17,161 @@ import {
 } from "./session-cost-usage-partitions.js";
 import { USAGE_COST_QUARTER_SCOPE } from "./session-cost-usage-quarters.js";
 import { USAGE_COST_ROLLUP_SCOPE } from "./session-cost-usage-rollup-codec.js";
+import { UNTIMESTAMPED_USAGE_QUARTER, type SessionUsageRows } from "./session-cost-usage-rows.js";
 import type { EngineConnection } from "./sql-connection.js";
 
 type CacheDatabase = Pick<DB, "cache_entries">;
+type UsageTablesDatabase = Pick<
+  DB,
+  | "cache_entries"
+  | "session_usage_sources"
+  | "session_usage_quarters"
+  | "session_usage_models"
+  | "session_usage_tools"
+>;
 // Quarter rows share partition keys and lifetime; every partition deletion removes both.
 const PARTITION_SCOPES = [USAGE_COST_PARTITION_SCOPE, USAGE_COST_QUARTER_SCOPE];
+const USAGE_ROW_TABLES = [
+  "session_usage_tools",
+  "session_usage_models",
+  "session_usage_quarters",
+] as const;
+
+/** Quarter-time range of a `YYYY-MM-01` partition month. */
+function usageMonthRange(date: string): [number, number] {
+  const year = Number(date.slice(0, 4));
+  const month = Number(date.slice(5, 7)) - 1;
+  return [Date.UTC(year, month, 1), Date.UTC(year, month + 1, 1)];
+}
+
+export type SessionUsageRowsWrite = {
+  rollupId: string;
+  pricingFingerprint: string;
+  /** The rollup row's `updated_at`; readers count rows only while both match. */
+  updatedAt: number;
+  /** Months to rewrite, or every month when `replace` is set. */
+  months: ReadonlyArray<{ date: string; rows: SessionUsageRows }>;
+  removedDates?: readonly string[];
+  replace: boolean;
+  untimestamped: SessionUsageRows;
+};
+
+/**
+ * Replace a source's report rows for the months its refresh rewrote, in the
+ * rollup's own write transaction, and record the rollup update they belong to.
+ */
+export function writeSessionUsageRowsInDatabase(
+  db: EngineConnection,
+  params: readonly SessionUsageRowsWrite[],
+): void {
+  if (params.length === 0) {
+    return;
+  }
+  assertUsagePartitionWorker();
+  const kysely = getNodeSqliteKysely<UsageTablesDatabase>(db);
+  for (const write of params) {
+    const sourceId = executeSqliteQuerySync(
+      db,
+      kysely
+        .insertInto("session_usage_sources")
+        .values({
+          rollup_key: write.rollupId,
+          pricing_fingerprint: write.pricingFingerprint,
+          rollup_updated_at: write.updatedAt,
+        })
+        .onConflict((conflict) =>
+          conflict.column("rollup_key").doUpdateSet((eb) => ({
+            pricing_fingerprint: eb.ref("excluded.pricing_fingerprint"),
+            rollup_updated_at: eb.ref("excluded.rollup_updated_at"),
+          })),
+        )
+        .returning("source_id"),
+    ).rows[0]!.source_id;
+    const ranges: Array<[number, number]> = write.replace
+      ? [[Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER]]
+      : [
+          [UNTIMESTAMPED_USAGE_QUARTER, UNTIMESTAMPED_USAGE_QUARTER + 1],
+          ...[...write.months.map(({ date }) => date), ...(write.removedDates ?? [])].map(
+            usageMonthRange,
+          ),
+        ];
+    for (const table of USAGE_ROW_TABLES) {
+      for (const [start, end] of ranges) {
+        executeSqliteQuerySync(
+          db,
+          kysely
+            .deleteFrom(table)
+            .where("source_id", "=", sourceId)
+            .where("quarter_time", ">=", start)
+            .where("quarter_time", "<", end),
+        );
+      }
+    }
+    const rows = [write.untimestamped, ...write.months.map((month) => month.rows)];
+    const owned = <T>(values: T[]) => values.map((value) => ({ ...value, source_id: sourceId }));
+    // Parents first: model and tool rows reference their quarter row.
+    for (const batch of chunkItems(
+      rows.flatMap((month) => month.quarters),
+      100,
+    )) {
+      executeSqliteQuerySync(db, kysely.insertInto("session_usage_quarters").values(owned(batch)));
+    }
+    for (const batch of chunkItems(
+      rows.flatMap((month) => month.models),
+      100,
+    )) {
+      executeSqliteQuerySync(db, kysely.insertInto("session_usage_models").values(owned(batch)));
+    }
+    for (const batch of chunkItems(
+      rows.flatMap((month) => month.tools),
+      100,
+    )) {
+      executeSqliteQuerySync(db, kysely.insertInto("session_usage_tools").values(owned(batch)));
+    }
+  }
+}
+
+/** Rollup ids without report rows for their current update (upgrade backfill or old-build writes). */
+export function listSessionUsageGapsInDatabase(
+  db: EngineConnection,
+  rollupIds?: readonly string[],
+): Set<string> {
+  const kysely = getNodeSqliteKysely<UsageTablesDatabase>(db);
+  const gaps = new Set<string>();
+  for (const ids of rollupIds ? chunkItems([...new Set(rollupIds)], 100) : [undefined]) {
+    const query = kysely
+      .selectFrom("cache_entries as r")
+      .leftJoin("session_usage_sources as s", (join) =>
+        join.onRef("s.rollup_key", "=", "r.key").onRef("s.rollup_updated_at", "=", "r.updated_at"),
+      )
+      .select("r.key")
+      .where("r.scope", "=", USAGE_COST_ROLLUP_SCOPE)
+      .where("s.source_id", "is", null)
+      .$if(ids !== undefined, (current) => current.where("r.key", "in", ids!));
+    for (const row of iterateSqliteQuerySync(db, query)) {
+      gaps.add(row.key);
+    }
+  }
+  return gaps;
+}
+
+/** Remove the report rows of rollups whose rows the caller deletes. */
+function deleteSessionUsageSourcesInDatabase(db: EngineConnection, rollupIds: readonly string[]) {
+  const kysely = getNodeSqliteKysely<UsageTablesDatabase>(db);
+  for (const batch of chunkItems(rollupIds, 100)) {
+    const sources = kysely
+      .selectFrom("session_usage_sources")
+      .select("source_id")
+      .where("rollup_key", "in", batch);
+    for (const table of USAGE_ROW_TABLES) {
+      executeSqliteQuerySync(db, kysely.deleteFrom(table).where("source_id", "in", sources));
+    }
+    executeSqliteQuerySync(
+      db,
+      kysely.deleteFrom("session_usage_sources").where("rollup_key", "in", batch),
+    );
+  }
+}
 
 function assertUsagePartitionWorker(): void {
   if (isMainThread) {
@@ -212,6 +362,7 @@ export function pruneSessionCostUsagePartitionsInDatabase(
           .where("key", ">=", usageCostPartitionKey(row.key, ""))
           .where("key", "<=", usageCostPartitionKey(row.key, "\uffff")),
       );
+      deleteSessionUsageSourcesInDatabase(db, [row.key]);
     }
   }
 }

@@ -120,6 +120,28 @@ it.skipIf(!connection)(
             });
             return rows;
           };
+          // Report rows follow the same refreshes: the removed October month left no rows.
+          const { rows: reportRows } = await databaseClient.query<
+            [key: string, quarter: string, tokens: number, model: string]
+          >({
+            rowMode: "array",
+            text: `SELECT s.rollup_key, q.quarter_time::text, q.total_tokens, m.model
+               FROM ${namespace}.session_usage_sources s
+               JOIN ${namespace}.cache_entries r
+                 ON r.scope = $1 AND r.key = s.rollup_key AND r.updated_at = s.rollup_updated_at
+               JOIN ${namespace}.session_usage_quarters q ON q.source_id = s.source_id
+               JOIN ${namespace}.session_usage_models m
+                 ON m.source_id = q.source_id AND m.quarter_time = q.quarter_time
+               ORDER BY s.rollup_key, q.quarter_time`,
+            values: [USAGE_COST_ROLLUP_SCOPE],
+          });
+          expect(reportRows).toHaveLength(2);
+          expect(reportRows).toEqual(
+            expect.arrayContaining([
+              [sibling, String(Date.UTC(2026, 9, 18)), 3, "test"],
+              [sessionFile, String(Date.UTC(2026, 8, 18)), 7, "test"],
+            ]),
+          );
           const retained = await stored();
           const ids = ['batch-"雪-a', 'batch-"雪-b', "batch-append"];
           await using owner = await acquireUsageLock(agentId);

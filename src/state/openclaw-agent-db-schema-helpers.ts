@@ -64,6 +64,7 @@ import {
   AGENT_V14_CORE_SCHEMA_SQL,
   AGENT_V14_SESSION_SHARING_SCHEMA_SQL,
 } from "./openclaw-agent-session-sharing-schema.js";
+import { AGENT_ARCHIVE_UNDO_SCHEMA_VERSION } from "./openclaw-schema-versions.js";
 import { tableExists } from "./openclaw-state-db-schema-helpers.js";
 
 export {
@@ -464,7 +465,9 @@ export function finishAgentSchemaMigration(
       getOpenClawAgentMigrationSchema(previousVersion),
       AGENT_SCHEMA_COMPATIBILITY,
     ).length === 0;
-  const minReader = additive ? (previousMetadata?.minReader ?? previousVersion) : targetVersion;
+  const minReader = additive
+    ? (previousMetadata?.minReader ?? previousVersion)
+    : Math.min(targetVersion, AGENT_ARCHIVE_UNDO_SCHEMA_VERSION);
   writeSqliteUserVersion(db, targetVersion);
   persistAgentSchemaMetadata(db, agentId, targetVersion, minReader);
   assertAgentSchemaVersion(db, { agentId, pathname, version: targetVersion }, schemaSql);
